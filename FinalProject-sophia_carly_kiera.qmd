@@ -2,7 +2,7 @@
 title: "Analysis of California Wildfires and Beavers"
 subtitle: "Project Proposal"
 author: "Sophia Corey ssc107, Carly Schwartz cas393, Kiera Yeboah kay27"
-date: "`r format(Sys.time(), '%d %B, %Y')`"
+date: today
 format:
     pdf: default
     html: 
@@ -51,210 +51,17 @@ When we got the data, it was all objects, thus we had to change each column to a
 Some issues with this data source is that it relies on people observing and photographing beavers or evidence of beavers. This means that more beavers will be seen in populated areas than underpopulated areas. This is why we will also be using the reported habitat of the American Beaver by the California Department of Fish and Wildlife. This is just a shape with the reported habitats of beavers. 
 
 ### Fire Data
-The fire data is from the California Historical Fire Database by the California Department of Forestry and Fire Protection. Each entry represents a different fire. In order to be recorded, a fire must be a wildland timber fire greater than 10 acres, brush fire greater than 50 acres, grass fire greater than 300 acres, destroy 3 or more residential or commercial structures, or result in a fatality. Thus, this database will not include tiny fires that cause very little damage. 
+The fire data is from the California Historical Fire Database by the California Department of Forestry and Fire Protection. Each entry represents a different fire. In order to be recorded, a fire must be a wildland timber fire greater than 10 acres, brush fire greater than 50 acres, grass fire greater than 300 acres, destroy 3 or more residential or commercial structures, or result in a fatality. Thus, this database will not include tiny fires that cause very little damage.
 
 Each entry has the state where the fire started, year, agency responsible for the fire, name of the fire, date of fire discovery, date of fire containment, cause, acres damaged, and an ID for the fire. There are a few fires that started in Oregon, Nevada, and Arizona that spread to California. There are 18,064 entries in this database spanning from 1950-2025. 
 
 ### Process
-```{python python-setup}
-#| echo: false
-import requests
-import geopandas as gpd
-import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
 
-```
-
-```{python importing}
-import os
-import geopandas as gpd
-import pandas as pd
-
-beaver_range_path = os.path.expanduser('~/courses/csds133/cas393/csds133-26fa-cas393/5-FinalProject/data/American_Beaver_Range_-_CWHR_M112_[ds1899] (1).geojson')
-fire_path = os.path.expanduser('~/courses/csds133/cas393/csds133-26fa-cas393/5-FinalProject/data/California_Historic_Fire_Perimeters_6966767162278220358 (1).geojson')
-beavers_csv_path = os.path.expanduser('~/courses/csds133/cas393/csds133-26fa-cas393/5-FinalProject/data/i_natural_beavers.csv')
-
-# Load boundaries & fires
-ca_bdf = gpd.read_file(beaver_range_path)
-ca_fire = gpd.read_file(fire_path)
-
-# Download state boundaries
-states_url = "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_20m.zip"
-states = gpd.read_file(states_url)
-ca = states[states["NAME"] == "California"]
-
-ca_beavers_df = pd.read_csv(beavers_csv_path)
-
-# Convert types
-ca_beavers_df['longitude'] = pd.to_numeric(ca_beavers_df['longitude'], errors='coerce')
-ca_beavers_df['latitude'] = pd.to_numeric(ca_beavers_df['latitude'], errors='coerce')
-ca_beavers_df['observed_on'] = pd.to_datetime(ca_beavers_df['observed_on'], errors='coerce')
-ca_beavers_df['time_observed_at'] = pd.to_datetime(ca_beavers_df['time_observed_at'], errors='coerce')
-
-# Drop rows with missing coordinates before creating geometry
-ca_beavers_df = ca_beavers_df.dropna(subset=['longitude', 'latitude'])
-
-# Fix fire dates
-ca_fire['ALARM_DATE'] = pd.to_datetime(ca_fire['ALARM_DATE'], errors='coerce')
-ca_fire['CONT_DATE'] = pd.to_datetime(ca_fire['CONT_DATE'], errors='coerce')
-```
-
-```{python graph-ca-map}
-#| echo: true
-
-from matplotlib.patches import Patch
-from matplotlib.lines import Line2D
-fig, bx = plt.subplots(figsize=(14, 20))
-
-ca.plot(
-    ax=bx,
-    facecolor="none",
-    edgecolor="black",
-    alpha=0.5
-)
-
-ca_bdf.plot(
-    ax=bx,
-    color='lightseagreen',
-    alpha=0.3,
-    label="Beaver Habitats"
-)
-
-ca_fire.plot(
-    ax=bx,
-    color='coral',
-    alpha=0.6,
-    label="Reported Fires"
-)
-
-bx.scatter(
-    data=ca_beavers_df,
-    x='longitude',
-    y='latitude',
-    color='darkgreen',
-    alpha=0.8,
-    s=2,
-    label='Beaver Sightings'
-)
-
-# Formatting
-legend_elements = [
-    Patch(facecolor='lightseagreen', alpha=0.3, label='Beaver Habitats'),
-    Patch(facecolor='coral', alpha=0.6, label='Reported Fires'),
-    Line2D([0], [0], marker='o', color='w', label='Beaver Sightings',
-           markerfacecolor='darkgreen', markersize=6)
-]
-
-bx.set_title("Beavers and Fires in California", fontsize=20)
-bx.set_xlabel("Longitude", fontsize=18)
-bx.set_ylabel("Latitude", fontsize=18)
-
-bx.legend(handles=legend_elements,loc='upper right', fontsize=10)
-
-plt.show()
-
-```
-Figures are large so that we could copy them into the presentation.
-```{python seasonality-in-fires}
-# Extract temporal features from ALARM_DATE
-ca_fire['Month'] = ca_fire['ALARM_DATE'].dt.strftime('%B')
-ca_fire['Year'] = ca_fire['ALARM_DATE'].dt.year
-
-# Order of months for plotting
-month_order = ['January', 'February', 'March', 'April', 'May', 'June',
-               'July', 'August', 'September', 'October', 'November', 'December']
-
-# Create subplots to show both seasonality and yearly trends
-fig, axes = plt.subplots(2, 1, figsize=(12, 12))
-
-# 1. Fire frequency by Month (Seasonality)
-sns.countplot(
-    data=ca_fire,
-    x='Month',
-    order=month_order,
-    ax=axes[0]
-)
-axes[0].set_title('California Fire Occurrences by Month')
-axes[0].set_xlabel('Month')
-axes[0].set_ylabel('Number of Fires')
-axes[0].tick_params(axis='x', rotation=45)
-
-# 2. Fire frequency by Year (Trends - focusing on recent decades for clarity)
-recent_fires = ca_fire[ca_fire['Year'] >= 1980]
-yearly_counts = recent_fires.groupby('Year').size().reset_index(name='Count')
-
-sns.lineplot(
-    data=yearly_counts,
-    x='Year',
-    y='Count',
-    ax=axes[1],
-    marker='o',
-    color='red'
-)
-axes[1].set_title('California Fire Occurrences by Year (Since 1980)')
-axes[1].set_xlabel('Year')
-axes[1].set_ylabel('Number of Fires')
-axes[1].grid(True, linestyle='--', alpha=0.5)
-
-plt.tight_layout()
-plt.show()
-```
-
-```{python seasonality-in-beavers}
-# Extract temporal features from ALARM_DATE
-ca_beavers_df['Month'] = ca_beavers_df['observed_on'].dt.strftime('%B')
-ca_beavers_df['Year'] = ca_beavers_df['observed_on'].dt.year
-
-# Order of months for plotting
-month_order = ['January', 'February', 'March', 'April', 'May', 'June',
-               'July', 'August', 'September', 'October', 'November', 'December']
-
-# Create subplots to show both seasonality and yearly trends
-fig, axes = plt.subplots(2, 1, figsize=(12, 12))
-
-# 1. Fire frequency by Month (Seasonality)
-sns.countplot(
-    data=ca_beavers_df,
-    x='Month',
-    order=month_order,
-    ax=axes[0]
-)
-axes[0].set_title('California Beaver Occurrences by Month')
-axes[0].set_xlabel('Month')
-axes[0].set_ylabel('Number of Beaver Sightings')
-axes[0].tick_params(axis='x', rotation=45)
-
-
-yearly_counts = ca_beavers_df.groupby('Year').size().reset_index(name='Count')
-
-sns.lineplot(
-    data=yearly_counts,
-    x='Year',
-    y='Count',
-    ax=axes[1],
-    marker='o',
-    color='red'
-)
-axes[1].set_title('California Beaver Sightings by Year (Since 1997)')
-axes[1].set_xlabel('Year')
-axes[1].set_ylabel('Number of Fires')
-axes[1].grid(True, linestyle='--', alpha=0.5)
-
-plt.tight_layout()
-plt.show()
-
-
-```
 ## Results
 
 <!-- Here, present your results in the form of figures and tables. In the text, explain what you have observed in an organized manner by making frequent references to figures and tables as it applies. You should always first state your observations (Results). Just state what you see. This should be 1-2 pages long but could be longer if you have more figures. Don't draw conclusions in this section!!! Just state facts! -->
 
 <!-- All figures should mean something. Don't add figures just because you made them. They should tell a story! They move your project forward. -->
-
-
-We are not there yet
-
 
 ## Discussion
 
