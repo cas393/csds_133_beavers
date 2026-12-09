@@ -17,7 +17,11 @@ execute:
 #citation-location: 
 #bibliography: skeleton.bib
 ---
-```{python-importing}
+```{python}
+#| label: importing
+#| echo: false
+
+
 import geopandas as gpd
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -25,11 +29,9 @@ import pandas as pd
 # Load the pre-cleaned, pre-gridded data directly
 grid = gpd.read_file("data/processed/beaver_fire_grid.gpkg")
 ca_beavers = gpd.read_file("data/processed/ca_beavers_clean.gpkg")
-ca_fire = gpd.read_file("data/processed/ca_fire_clean.gpkg")
+beavers_shape = gpd.read_file("data/processed/beavers_shape.gpkg")
 ca = gpd.read_file("data/processed/ca_boundary.gpkg")
-
-# Verify CRS and data types are intact
-print(ca_beavers.crs)
+ca_fire=gpd.read_file("data/processed/ca_fire_grid_smaller.gpkg")
 ```
 
 <!-- Notes you should work on this document all semester. This is the same report document you will submit for the midterm report and the final report. It will be your progress at the midterm and you final at the final report. You can change the headers if you need to since it is your teams report, but the headers are set up as a traditional structure. The Roles section must be kept! Everyone on the team must submit the report each time. The document can be the same since you are working as a team, but the Roles section can be different especially if you are having difficulties with your team. This is a perfect place to describe it. -->
@@ -74,7 +76,64 @@ Each entry has the state where the fire started, year, agency responsible for th
 <!-- Here, present your results in the form of figures and tables. In the text, explain what you have observed in an organized manner by making frequent references to figures and tables as it applies. You should always first state your observations (Results). Just state what you see. This should be 1-2 pages long but could be longer if you have more figures. Don't draw conclusions in this section!!! Just state facts! -->
 
 <!-- All figures should mean something. Don't add figures just because you made them. They should tell a story! They move your project forward. -->
+### Spatial Distribution of Beavers and Wildfires
+Across California, recorded American beaver sightings and historic wildfire perimeters exhibit distinct geographical patterns. There is overlap in Northern California and along the coast. Beaver habitats and iNaturalist observations are heavily concentrated in North and Central California, between Redding and San Jose. Historical wildfire perimeters are most extensive across the coastline of California. 
+```{python}
+#| label: fig-beaver-fire-map
+#| fig-cap: "Spatial distribution of American beaver habitats, iNaturalist beaver sightings, and burned grid cells relative to major California cities."
+#| fig-width: 4
+#| fig-height: 5
 
+import pandas as pd
+import geopandas as gpd
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
+
+ca_fire_light = ca_fire[["YEAR_", "GIS_ACRES", "geometry"]].copy()
+ca_fire_light["geometry"] = ca_fire_light.geometry.simplify(tolerance=100, preserve_topology=True)
+ca_fire_light.to_file("data/processed/ca_fire_light.gpkg", driver="GPKG")
+
+
+
+ca_fire_light = gpd.read_file("data/processed/ca_fire_light.gpkg").to_crs(epsg=4326)
+ca_4326 = ca.to_crs(epsg=4326)
+habitats_4326 = beavers_shape.to_crs(epsg=4326)
+beavers_4326 = ca_beavers.to_crs(epsg=4326)
+
+cities = pd.DataFrame({
+    "city": ["Sacramento", "San Francisco", "San Jose", "Fresno", "Los Angeles", "San Diego", "Redding", "Bakersfield"],
+    "lon": [-121.4944, -122.4194, -121.8863, -119.7871, -118.2437, -117.1611, -122.3917, -119.0187],
+    "lat": [38.5816, 37.7749, 37.3382, 36.7378, 34.0522, 32.7157, 40.5865, 35.3733]
+})
+
+fig, bx = plt.subplots(figsize=(8, 10))
+habitats_4326.plot(ax=bx, color="lightseagreen", alpha=0.3)
+ca_4326.plot(ax=bx, facecolor="none", edgecolor="black", alpha=0.5)
+ca_fire_light.plot(ax=bx, color="coral", alpha=0.6)
+bx.scatter(beavers_4326.geometry.x, beavers_4326.geometry.y, color="lightseagreen", alpha=0.8, s=2, label="Beaver Sightings")
+bx.scatter(cities["lon"], cities["lat"], color="black", edgecolor="white", linewidth=0.8, s=45, zorder=5, label="Major Cities")
+
+for _, row in cities.iterrows():
+    offset_x = -8 if row["city"] == "San Francisco" else 6
+    ha = "right" if row["city"] == "San Francisco" else "left"
+    bx.annotate(
+        row["city"], xy=(row["lon"], row["lat"]), xytext=(offset_x, 3),
+        textcoords="offset points", ha=ha, fontsize=10, fontweight="bold",
+        zorder=6, bbox=dict(facecolor="white", edgecolor="none", alpha=0.7, pad=1)
+    )
+
+handles, _ = bx.get_legend_handles_labels()
+patches = [
+    Patch(facecolor="lightseagreen", alpha=0.3, label="Beaver Habitats"),
+    Patch(facecolor="coral", alpha=0.6, label="Reported Fires")
+]
+bx.legend(handles=patches + handles, fontsize=10, loc="upper right")
+bx.set_title("Beavers and Fires in California", fontsize=14)
+bx.set_xlabel("Longitude", fontsize=14)
+bx.set_ylabel("Latitude", fontsize=14)
+plt.tight_layout()
+plt.show()
+```
 ## Discussion
 
 <!-- Then explain how you interpret them to reach conclusions (now you are Discussing Results). In many reports/papers Results and Discussion are in separate sections. You want to be able to separate what is a result and then here weave together the "why" so how do the results and the introduction fit together. Again, you can use enumeration/itemization as needed. The Discussion section should be 1-2 pages long or longer if you add new Figures to tell your story. You can reference here as well since you are bringing in information from the introduction.  -->
@@ -88,7 +147,6 @@ We are not there yet
 
 <!-- Provide details of each team member's roles and achievements in the project. -->
 <!-- This can be different if you have a difference of opinion than your team on roles. -->
-Carly worked on making the figures and typing up the Quarto doc. Sophia worked on cleaning the data and looking at the missingness, messingness, etc. Kiera worked on writing the content of the document and the slides. 
 
 ## References
 
