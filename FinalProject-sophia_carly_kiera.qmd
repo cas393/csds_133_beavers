@@ -17,6 +17,20 @@ execute:
 #citation-location: 
 #bibliography: skeleton.bib
 ---
+```{python-importing}
+import geopandas as gpd
+import matplotlib.pyplot as plt
+import pandas as pd
+
+# Load the pre-cleaned, pre-gridded data directly
+grid = gpd.read_file("data/processed/beaver_fire_grid.gpkg")
+ca_beavers = gpd.read_file("data/processed/ca_beavers_clean.gpkg")
+ca_fire = gpd.read_file("data/processed/ca_fire_clean.gpkg")
+ca = gpd.read_file("data/processed/ca_boundary.gpkg")
+
+# Verify CRS and data types are intact
+print(ca_beavers.crs)
+```
 
 <!-- Notes you should work on this document all semester. This is the same report document you will submit for the midterm report and the final report. It will be your progress at the midterm and you final at the final report. You can change the headers if you need to since it is your teams report, but the headers are set up as a traditional structure. The Roles section must be kept! Everyone on the team must submit the report each time. The document can be the same since you are working as a team, but the Roles section can be different especially if you are having difficulties with your team. This is a perfect place to describe it. -->
 
